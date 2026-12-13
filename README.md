@@ -1,6 +1,6 @@
 # Effect of Tax on Cigarette Sales
 
-Applied Statistics I course project at the University of Connecticut.
+Applied Statistics I course project at the University of Connecticut, Spring 2025.
 
 Abhishek Thakur collaborated with Rohan Hemant Chhatre.
 
