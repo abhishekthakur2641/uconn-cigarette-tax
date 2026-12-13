@@ -1,0 +1,512 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[a4paper, top=0.8in, bottom=0.8in, left=0.8in, right=0.8in]{geometry}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{color}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+
+% Define the colors for R code syntax highlighting
+\definecolor{mygreen}{rgb}{0,0.6,0}
+\definecolor{mygray}{rgb}{0.5,0.5,0.5}
+\definecolor{mymauve}{rgb}{0.58,0,0.82}
+
+% Set up R code style
+\lstset{ %
+  language=R,                     % the language of the code
+  basicstyle=\ttfamily\footnotesize, % the size of the fonts used for the code
+  keywordstyle=\color{blue},       % keywords are blue
+  commentstyle=\color{mygreen},    % comments are green
+  stringstyle=\color{mymauve},     % strings are purple
+  numberstyle=\tiny\color{mygray}, % line numbers
+  breaklines=true,                 % breaks long lines
+  breakatwhitespace=false,         % automatic breaks will happen anywhere
+  showspaces=false,                % don't show spaces
+  showstringspaces=false,          % don't underscore spaces in strings
+  frame=single,                    % frame around the code
+  tabsize=2,                       % default tab size is 2 spaces
+  numbers=left,                    % line numbers on the left
+  captionpos=b                     % position of the caption at the bottom
+}
+
+\title{Effect of Tax on Cigarette Sales:\\
+A Statistical Analysis\\
+Mini-Project}
+\author{Rohan Hemant Chhatre, Abhishek Thakur}
+\date{March 10, 2025}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report examines the relationship between cigarette tax policies and cigarette consumption across U.S. states from 1970 to 2019. We explore how state and federal tax burdens influence cigarette sales, perform regression analysis, and conduct diagnostic checks to assess model assumptions. We also discuss potential group-based analysis, general linear hypothesis testing, and multicollinearity to better understand the model.
+\end{abstract}
+
+\section{Introduction}
+The taxation of cigarettes has long been a tool for reducing consumption and increasing government revenue. In this study, we analyze data from "The Tax Burden on Tobacco"\cite{taxburden} to evaluate the impact of tax policies on cigarette sales. The key focus areas include:
+\begin{itemize}
+    \item Data Cleaning and Feature Engineering
+    \item Regression Analysis to Quantify Effects
+    \item General Hypothesis testing to eliminate non-significant regressor(s).
+    \item Residual Analysis and Assumption Checking
+\end{itemize}
+
+\section{Data Description}
+The dataset "The Tax Burden on Tobacco, 1970-2019"\cite{taxburden} provides yearly data on cigarette taxation and sales for all 50 U.S. states and the District of Columbia from 1970 to 2019. For each state and year, we initially had the following six variables:
+\begin{itemize}
+    \item \textbf{State Tax per Pack} – The state-level tax imposed per cigarette pack.
+    \item \textbf{Gross Cigarette Tax Revenue} – The total revenue collected from cigarette taxation.
+    \item \textbf{Cigarette Consumption (Pack Sales Per Capita)} – The average number of cigarette packs sold per person.
+    \item \textbf{Federal and State Tax as a Percentage of Retail Price} – The combined tax burden relative to the total retail price.
+    \item \textbf{Federal and State Tax per Pack} – The total tax amount per pack, including both federal and state taxes.
+    \item \textbf{Average Cost per Pack} – The final retail price per cigarette pack.
+    \item \textbf{State} - The dataset comprised of 51 states from the US. Each having observations from 1970 - 2019.
+    \item \textbf{Year} - The data was available yearly from 1970 - 2019.
+\end{itemize}
+
+\section{Methods}
+\subsection{Data Cleaning and Feature Engineering}
+Some variables exhibited linear dependence. For example, "\texttt{Federal and State Tax as a Percentage of Retail Price}" can be calculated by "\texttt{Federal and State Tax per Pack}" and "\texttt{Average Cost per Pack}". We carefully selected key predictors to avoid multicollinearity and redundancy and transformed them into more interpretable features. 
+
+\textbf{Step 1: Selecting Relevant Variables:}   
+Since some of the original six variables were highly correlated, we focused on the following:
+\begin{itemize}
+    \item $\mathbf{Y}$ (Response Variable): Cigarette Consumption (Pack Sales Per Capita).
+    \item $\mathbf{X_1}$: Year.
+    \item $\mathbf{X_2}$: State Tax as a Percentage of Retail Price.
+    \item $\mathbf{X_3}$: Federal Tax as a Percentage of Retail Proce
+    \item $\mathbf{X_4}$: Avg Cost Per pack.
+    \item $\mathbf{X_5}$: State.
+    \item $\mathbf{X_6}$: Gross Cigarette Tax Revenue.
+\end{itemize}
+\begin{table}[H]
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lcccccc}
+        \toprule
+        & Y & Year & State Tax & Federal Tax & Avg Cost & Gross Revenue \\
+        \midrule
+        Y & 1.0000 & -0.7570 & -0.3010 & 0.1719 & -0.7888 & -0.4437 \\
+        Year & -0.7570 & 1.0000 & -0.0189 & -0.1423 & 0.9160 & 0.4028 \\
+        State Tax & -0.3010 & -0.0189 & 1.0000 & -0.1246 & 0.2817 & 0.3442 \\
+        Federal Tax & 0.1719 & -0.1423 & -0.1246 & 1.0000 & -0.0723 & -0.1371 \\
+        Avg Cost & -0.7888 & 0.9160 & 0.2817 & -0.0723 & 1.0000 & 0.4815 \\
+        Gross Revenue & -0.4437 & 0.4028 & 0.3442 & -0.1371 & 0.4815 & 1.0000 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Correlation Matrix of Variables}
+\end{table}
+\newpage
+We can visualize the scatter plot of the variables in this way -
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{pairs.png}
+    \caption{Scatter Plot}
+    \label{fig:Scatter Plot}
+\end{figure}
+
+\textbf{Step 2: Creating Percentage-Based Tax Variables:} 
+Since State and Federal taxes were measured in absolute dollar amounts, while Average Cost per Pack varied across states and years, it was necessary to standardize tax variables relative to the retail price. We created two variables:
+\begin{itemize}
+    \item $\mathbf{X_2}$ \textbf{(State Tax as a Percentage of Retail Price)}:  
+    \begin{equation}
+        \mathbf{X_2} = \frac{\text{State Tax per Pack}}{\text{Average Cost per Pack}}\times 100
+    \end{equation}
+    \item $\mathbf{X_3}$ \textbf{(Federal Tax as a Percentage of Retail Price)}:  
+    \begin{equation}
+        \mathbf{X_3} = \frac{\text{Federal and State Tax per Pack - State Tax per Pack}}{\text{Average Cost per Pack}}\times 100
+    \end{equation}
+\end{itemize}
+
+This cleaned and transformed dataset allows us for a more interpretable regression analysis without introducing unnecessary dependencies between variables.
+
+\subsection{Data Clustering and Data Transformation}
+We conducted a residual analysis to check the validity of our model. We observed the following issues:
+\begin{itemize}
+    \item \textbf{Non-Normality of Residuals}: The residuals did not follow a normal distribution, which violates a key assumption of linear regression.
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.5\linewidth]{QQplot.png}
+        \caption{Q-Qnorm plot for Residual}
+        \label{fig:Q-Qnorm plot for Residual}
+    \end{figure}
+    \item \textbf{Heteroskedasticity of Residuals}: The residuals exhibited non-constant variance across different values of the predictors, suggesting that the relationship between the independent and dependent variables was not uniform.
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.5\linewidth]{resvsfitted.png}
+        \caption{Residuals vs. Fitted}
+        \label{fig:Residuals vs. Fitted}
+    \end{figure}
+\end{itemize}
+Due to these violations, standard regression techniques could not be applied reliably. We explored an alternative approach by grouping states based on cigarette pricing patterns to address this issue. This also helps us in reducing the degrees of freedom.
+
+\subsubsection{State Clustering Approach}
+To identify meaningful groups, we computed the median of $\mathbf{X_3}$ (Average Cost per Pack) for each state across all years (1970-2019). We then sorted the medians for each state across all years and used a clustering approach to divide the states into five groups (A, B, C, D, E) based on cost ranges:
+
+\begin{itemize}
+    \item \textbf{States Group A} (Lowest Cost Range): \\
+    Virginia (VA), North Carolina (NC), Kentucky (KY), South Carolina (SC), Missouri (MO), Georgia (GA), Wyoming (WY), Idaho (ID), Mississippi (MS), Louisiana (LA).
+    \item \textbf{States Group B}: \\
+    Alabama (AL), Tennessee (TN), Utah (UT), Indiana (IN), Alaska (AK), Colorado (CO), Nevada (NV), California (CA), Nebraska (NE), West Virginia (WV).
+    \item \textbf{States Group C}: \\
+    North Dakota (ND), New Mexico (NM), Delaware (DE), Kansas (KS), Illinois (IL), Maryland (MD), New Hampshire (NH), Florida (FL), South Dakota (SD), District of Columbia (DC).
+    \item \textbf{States Group D}: \\
+    Oklahoma (OK), Arkansas (AR), Montana (MT), Iowa (IA), Vermont (VT), New York (NY), Oregon (OR), Texas (TX), Hawaii (HI), Ohio (OH).
+    \item \textbf{States Group E}: (Highest Cost Range)\\
+    Wisconsin (WI), Arizona (AZ), Minnesota (MN), Washington (WA), Pennsylvania (PA), Massachusetts (MA), Michigan (MI), Connecticut (CT), Maine (ME), New Jersey (NJ), Rhode Island (RI).
+\end{itemize}
+
+By grouping states based on median cigarette costs, we aim to analyze whether different pricing environments impact the relationship between taxation and cigarette consumption. 
+
+\subsubsection{Transformation Techniques}
+We tried transforming the dependent variable $\mathbf{Y}$ (Cigarette Consumption):
+\begin{itemize}
+    \item \textbf{Logarithmic Transformation:} $\log(Y)$
+    \item \textbf{Square Root Transformation:} $\sqrt{Y}$
+    \item \textbf{Inverse Transformation:} $1/Y$
+    \item \textbf{Box-Cox Transformation} 
+\end{itemize}
+
+We tried a few non-trivial transformations, but the data was still not normally distributed.
+
+\subsection{Fitting of a Linear Model}
+We employ multiple regression modeling:
+\begin{equation}
+    Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_3 + \beta_4 X_4 + \beta_4 X_5  + \beta_4 X_6 +\epsilon
+\end{equation}
+where
+\begin{itemize}
+    \item $\mathbf{Y}$ is Cigarette Consumption (Pack Sales Per Capita).
+    \item $\mathbf{X_1}$ is Year
+    \item $\mathbf{X_2}$ is State Tax as a Percentage of Retail Price.
+    \item $\mathbf{X_3}$ is Federal Tax as a Percentage of Retail Price.
+    \item $\mathbf{X_4}$ is Average Cost per Pack (in dollars).
+    \item $\mathbf{X_5}$ is State Groups
+    \item $\mathbf{X_6}$ is Gross Cigarette Tax Revenue (in dollars).
+\end{itemize}
+
+\subsubsection{General Linear Hypothesis Tests and Conclusions:}
+
+\begin{enumerate}
+    \item Test for equality of state and federal tax effects:
+    \[
+    H_0: \beta_{\text{State Tax as percentage of Retail Price}} - \beta_{\text{Federal Tax as percentage of Retail Price}} = 0
+    \]
+    \textbf{Conclusion:} The null hypothesis is rejected, indicating that state and federal tax effects are not equal.
+
+    \item Test for equality of State groups:
+    \[
+    H_0: \beta_{\text{StateGroupB}} - \beta_{\text{StateGroupC}} = 0
+    \]
+    \[
+    H_0: \beta_{\text{StateGroupC}} - \beta_{\text{StateGroupD}} = 0
+    \]
+    \[
+    H_0: \beta_{\text{StateGroupD}} - \beta_{\text{StateGroupE}} = 0
+    \]
+    \textbf{Conclusion:} The first two hypotheses are rejected, meaning \texttt{StateGroupB}, \texttt{StateGroupC}, and \texttt{StateGroupD} have distinct effects. However, the last hypothesis is not rejected, implying that \texttt{StateGroupD} and \texttt{StateGroupE} can be merged.
+
+    \item Test for significance of federal tax:
+    \[
+    H_0: \beta_{\text{Federal Tax as Percentage of Retail Price}} = 0
+    \]
+    \textbf{Conclusion:} The null hypothesis is not rejected, meaning federal tax is not a significant predictor. But we keep this in the linear model. Comment here
+
+    \item Test for significance of state tax:
+    \[
+    H_0: \beta_{\text{State Tax as percentage of Retail Price}} = 0
+    \]
+    \textbf{Conclusion:} The null hypothesis is rejected, indicating that state tax significantly affects cigarette sales.
+
+    \item Test for significance of average cost per pack:
+    \[
+    H_0: \beta_{\text{Average Cost per Pack}} = 0
+    \]
+    \textbf{Conclusion:} We fail to reject the null hypothesis, indicating that state tax does not significantly affect cigarette sales.
+
+    \item Test for the relationship between average cost per pack and year:
+    \[
+    H_0: \beta_{\text{Avg Cost Per Pack}} - \beta_{\text{Year}} = 0
+    \]
+    \textbf{Conclusion:} We fail to reject the null hypothesis, meaning `Avg Cost Per Pack` and `Year` have the same effect on Cigarette sales.
+\end{enumerate}
+
+\subsubsection{Multicollinearity}
+We tested multicollinearity by computthe ing Variance Inflation Factor (VIF):
+\begin{table}[ht]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        Variable & GVIF & Df & GVIF$^{1/(2 \cdot \text{Df})}$ \\
+        \midrule
+        Year & 15.660385 & 1 & 3.957320 \\
+        State Tax as percentage of Retail Price & 3.746948 & 1 & 1.935703 \\
+        Federal Tax as percentage of Retail Price & 1.197292 & 1 & 1.094208 \\
+        Avg Cost Per Pack & 16.749900 & 1 & 4.092664 \\
+        Gross Cigarette Tax Revenue & 1.434254 & 1 & 1.197604 \\
+        State Groups & 1.794758 & 4 & 1.075848 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Generalized Variance Inflation Factor (GVIF) for Model Variables}
+    \label{tab:gvif1}
+\end{table}
+
+We noticed that Year and Avg Cost Per Pack has high multicollinearity ($\approx 5$). Also, since the effect of Avg Cost Per Pack was not significant, we removed this variable from the model and again computed VIF:
+\begin{table}[ht]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        Variable & GVIF & Df & GVIF$^{1/(2 \cdot \text{Df})}$ \\
+        \midrule
+        Year& 1.256918  &1  &1.121124\\
+        State Tax as percentage of Retail Price & 1.749107 & 1 & 1.322538\\
+        Federal Tax as percentage of Retail Price & 1.071296 & 1 & 1.035034\\
+        Gross Cigarette Tax Revenue & 1.428328 & 1 & 1.195127\\
+        State Groups & 1.709960 & 4 &   1.069358 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Generalized Variance Inflation Factor (GVIF) for Model Variables after removal of Average Cost per Pack}
+    \label{tab:gvif2}
+\end{table}
+
+Now, we can conclude that there is no multicollinearity in the model.
+
+\newpage
+\subsubsection{Final Model Selection}
+After estimating the model, we get:
+\begin{equation}
+    Y = 4409 - 2.150 X_1 - 1.329 X_2 + 0.1688 X_3 -9.435X_{5B} + 0.2833X_{5C} -4.921X_{5D} -3.506X_{5E}- 5.473\times10^{-9} X_6
+\end{equation}
+The contribution of $\mathbf{X_6}$ is approximately $0$, so we removed it and again estimated the model, we get:
+\begin{equation}
+    Y = 4484 - 2.1876 X_1 - 1.3709 X_2 + 0.1752 X_3 -9.546X_{5B} + 0.3159X_{5C} -5.2928X_{5D} -3.8528X_{5E}
+\end{equation}
+where
+\begin{itemize}
+    \item $\mathbf{Y}$ is Cigarette Consumption (Pack Sales Per Capita).
+    \item $\mathbf{X_1}$ is Year
+    \item $\mathbf{X_2}$ is State Tax as a Percentage of Retail Price.
+    \item $\mathbf{X_3}$ is Federal Tax as a Percentage of Retail Price.
+    \item $\mathbf{X_{5B}}$ is State Group B
+    \item $\mathbf{X_{5C}}$ is State Group C
+    \item $\mathbf{X_{5D}}$ is State Group D
+    \item $\mathbf{X_{5E}}$ is State Group E
+\end{itemize}
+
+\textbf{Regression Coefficients:} Table \ref{tab:reg_results} summarizes the estimated coefficients.
+
+\begin{table}[h]
+    \centering
+    \begin{tabular}{lrrrr}
+        \toprule
+        Variable & Estimate & Std. Error & t value & Pr($>|t|$) \\
+        \midrule
+        Intercept including $\mathbf{X_{5A}}$ (State Group A) & 4484.23822 & 65.37191 & 68.596 & $<$ 2e-16 \\
+        $\mathbf{X_1}$ (Year) & -2.18755 & 0.03262 & -67.062 & $<$ 2e-16 \\
+        $\mathbf{X_2}$ (State Tax as Percentage of Retail Price) & -1.37093 & 0.06499 & -21.093 & $<$ 2e-16 \\
+        $\mathbf{X_3}$ (Federal Tax as Percentage of Retail Price) & 0.17517 & 0.10847 & 1.615 & 0.1065 \\
+        $\mathbf{X_{5B}}$ (State Group B) & -9.54602 & 1.55157 & -6.153 & 8.83e-10 \\
+        $\mathbf{X_{5C}}$ (State Group C) & 0.31578 & 1.62077 & 0.195 & 0.8455 \\
+        $\mathbf{X_{5D}}$ (State Group D) & -5.29282 & 1.70273 & -3.108 & 0.0019 \\
+        $\mathbf{X_{5E}}$ (State Group E) & -3.85282 & 1.84130 & -2.092 & 0.0365 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Regression Results}
+    \label{tab:reg_results}
+\end{table}
+
+\noindent\textbf{Multiple R-squared:}  $0.6806$,\\
+\textbf{Adjusted R-squared:}  $0.6797$
+
+\subsubsection{Residual Analysis}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{Residuals_Final_mod.png}
+    \caption{Residuals Plots}
+    \label{fig:Residuals Plots}
+\end{figure}
+\begin{enumerate}
+    \item \textbf{Residuals vs Fitted Plot}
+    \begin{itemize}
+        \item The plot shows a funnel-shaped pattern, suggesting \textbf{heteroscedasticity} (variance of residuals increasing with fitted values).  Ideally, residuals should be randomly scattered around zero with no clear pattern.
+    \end{itemize}
+
+    \item \textbf{Normal Q-Q Plot}
+    \begin{itemize}
+        \item The right tail deviates significantly, indicating \textbf{right-skewed residuals} and potential \textbf{outliers}. If residuals were normally distributed, they should lie along the diagonal dashed line.
+    \end{itemize}
+
+    \item \textbf{Scale-Location Plot}
+    \begin{itemize}
+        \item The increasing variance with fitted values confirms \textbf{heteroscedasticity}.  Ideally, points should be randomly scattered without any trend.
+    \end{itemize}
+
+    \item \textbf{Residuals vs Leverage Plot}
+    \begin{itemize}
+        \item Points \texttt{1502, 1503, and 1504} are near the Cook’s distance threshold, meaning they might be \textbf{influential}. Helps identify influential points that might disproportionately affect the model.
+    \end{itemize}
+\end{enumerate}
+
+\textbf{Conclusion:}
+\begin{itemize}
+    \item The presence of \textbf{heteroscedasticity} suggests the need for a transformation (e.g., log, Box-Cox) or a different modeling approach (e.g., weighted least squares).
+    \item \textbf{Non-normal residuals} violate normality assumptions, impacting inference.
+    \item \textbf{Outliers and influential points} need further investigation; removing or adjusting for them might improve the model.
+    \item The model may be missing important structural elements such as interaction terms or non-linear relationships.
+\end{itemize}
+
+\section{Final Conclusions}
+\begin{enumerate}
+    \item \textbf{Increase State Taxes to Reduce Cigarette Consumption}
+    \begin{itemize}
+        \item The model shows a statistically significant negative coefficient for state tax ($\beta_{StateTax} = -1.3709$), meaning higher state taxes lead to lower cigarette sales.
+        \item \textbf{Policy Recommendation}: State governments should consider raising state cigarette taxes to discourage consumption while balancing revenue generation and public health goals.
+    \end{itemize}
+    
+    \item \textbf{Federal Tax Has Limited Impact, but Retaining It is Justified}
+    \begin{itemize}
+        \item The coefficient for federal tax is small ($\beta_{FederalTax} = 0.1751$) and not statistically significant ($p = 0.1065$).
+        \item While federal tax does not appear to significantly affect cigarette consumption, it may still be useful in a broader policy framework.
+        \item \textbf{Policy Recommendation}: Federal taxation can be maintained to fund anti-smoking campaigns and compensate for healthcare costs related to smoking-related diseases.
+    \end{itemize}
+    
+    \item \textbf{Regional Price Differences Matter}
+    \begin{itemize}
+        \item The state clustering approach shows that cigarette prices vary significantly across states, affecting the relationship between taxation and consumption.
+        \item \textbf{Policy Recommendation}: States with historically low cigarette prices (e.g., Group A states like Virginia, Kentucky) should consider tax increases to align with national averages and curb smoking prevalence.
+    \end{itemize}
+    
+    \item \textbf{The Role of Inflation and Time Trends}
+    \begin{itemize}
+        \item The negative coefficient for Year ($\beta_{Year} = -2.1876$) suggests that cigarette consumption is already declining over time due to tax policies, awareness campaigns, and smoking bans.
+        \item \textbf{Policy Recommendation}: Reinforce taxation with public health campaigns and strict advertising regulations to accelerate smoking reduction.
+    \end{itemize}
+    
+    \item \textbf{Addressing Non-Normal Residuals and Heteroscedasticity}
+    \begin{itemize}
+        \item The presence of heteroscedasticity suggests that tax effects may differ across income groups or demographics.
+        \item \textbf{Policy Recommendation}: Future policies should explore income-based subsidies for smoking cessation programs, as lower-income populations may be disproportionately affected by tax increases.
+    \end{itemize}
+\end{enumerate}
+
+\textbf{Final Thought:} The analysis supports higher state taxes as an effective tool to reduce cigarette consumption but highlights regional variations and external factors that should be considered in policy decisions. While federal tax is not statistically significant, it still serves a purpose in the overall taxation framework. Future research could explore time-series modeling or behavioral responses to tax changes to refine these insights.
+
+
+\newpage
+
+\section*{Appendix: R Code}
+\begin{lstlisting}[language=R]
+#Load CSV file 
+data = read.csv("The_Tax_Burden_on_Tobacco__1970-2019.csv")
+View(data)
+plot(as.factor(data$Year),data$Data_Value)
+table(data$SubMeasureDesc)
+
+####################################################################
+#Data Cleaning Set
+library(dplyr)
+library(tidyverse)
+df <-data %>% arrange(Year)
+df_new <- df %>% arrange(LocationAbbr)
+data_consumption = df_new %>% subset(SubMeasureDesc==
+                                       "Cigarette Consumption (Pack Sales Per Capita)")
+Y=data_consumption$Data_Value
+data_state_tax = df_new %>% subset(SubMeasureDesc=="State Tax per pack")
+X1 = data_state_tax$Data_Value
+data_fed_and_state_tax = df_new %>% subset(SubMeasureDesc==
+                                             "Federal and State Tax per pack")
+X2=data_fed_and_state_tax$Data_Value
+data_avg = df_new %>% subset(SubMeasureDesc=="Average Cost per pack")
+X3 = data_avg$Data_Value
+data_gross = df_new %>% subset(SubMeasureDesc == "Gross Cigarette Tax Revenue")
+X4 = data_gross$Data_Value
+names_states = names((table(data$LocationAbbr)))
+state= rep(names_states,50)
+state = sort(state)
+Year = rep(seq(1970,2019,1),51)
+data_cleaned = data.frame(Y,X1,X2,X3,X4,state,Year)
+View(data_cleaned)
+
+###################################################################
+data_cleaned$'State Tax as percentage of Retail Price' = 
+  (data_cleaned$X1/data_cleaned$X3)*100
+data_cleaned$'Federal Tax as percentage of Retail Price' = 
+  ((data_cleaned$X2-data_cleaned$X1)/data_cleaned$X3)*100
+data_cleaned$'Avg Cost Per Pack' = data_cleaned$X3
+data_cleaned$'Gross Cigarette Tax Revenue' = data_cleaned$X4
+data_cleaned_new = data_cleaned[,-c(2,3,4,5)]
+View(data_cleaned_new)
+
+####################################################################
+#Regression Analysis
+l1 = lm(Y~.,data=data_cleaned_new)
+#BoxCox Transformation
+library(MASS)
+b = boxcox(l1)
+lambda <- b$x[which.max(b$y)]
+lambda
+data_cleaned_new$Y_new = ((data_cleaned_new$Y^lambda)-1)/lambda
+l2 = lm(Y_new~.,data=data_cleaned_new)
+
+#####################################################################
+#Grouping of States
+data_med <- data_cleaned_new %>% group_by(state) %>% summarise(median(
+  `State Tax as percentage of Retail Price`+
+    `Federal Tax as percentage of Retail Price`))
+data_med<-data_med %>% arrange(
+  `median(\`State Tax as percentage of Retail Price\` + \`Federal Tax as percentage of Retail Price\`)`)
+data_cleaned_new <- data_cleaned_new %>% mutate(
+  new_var = case_when(
+    state %in% data_med$state[1:10]~1,
+    state %in% data_med$state[11:20]~2,
+    state %in% data_med$state[21:30]~3,
+    state %in% data_med$state[31:40]~4,
+    state %in% data_med$state[41:51]~5
+  )
+)
+data_cleaned_new_2 <- data_cleaned_new[,-c(2,8)]
+cor(data_cleaned_new_2[,-c(7)])
+pairs(data_cleaned_new_2[,-c(7)])
+data_cleaned_new_2 <- data_cleaned_new[,-c(2,8)]
+data_cleaned_new_2$new_var=as.factor(data_cleaned_new_2$new_var)
+l2 = lm(Y~.,data=data_cleaned_new_2)
+
+###############################################################
+#General Hypothesis Testing
+pairs(data_cleaned_new_2[,-c(5,7)])
+library(car)
+linearHypothesis(l2,"`State Tax as percentage of Retail Price`-
+                 `Federal Tax as percentage of Retail Price`=0") #reject null
+linearHypothesis(l2, "new_var2-new_var3=0")
+#reject null
+linearHypothesis(l2, "new_var3-new_var4=0")
+#reject null
+linearHypothesis(l2, "new_var4-new_var5=0")
+#group 4 and 5 are same, we merge both group as one
+linearHypothesis(l2,"`Federal Tax as percentage of Retail Price`=0")
+#Federal tax is not significant
+linearHypothesis(l2,"`State Tax as percentage of Retail Price`=0")
+#reject null
+linearHypothesis(l2,"`Avg Cost Per Pack`-Year=0")
+#Avg Cost per pack = Year
+linearHypothesis(l2,"`Avg Cost Per Pack`=0")
+#Avg Cost per pack = Year
+
+###############################################################
+#Multicollinearity Check
+vif(l2) #The vif for Avg Cost per pack is very high, hence remove it
+l3=lm(Y~.,data=data_cleaned_new_2[,-5])
+vif(l3)
+#Final Model
+l4=lm(Y~.,data=data_cleaned_new_2[,-c(5,6)])
+summary(l4)
+\end{lstlisting}
+
+\bibliographystyle{apalike} % or use "plain", "ieeetr", "unsrt" based on your preference
+\bibliography{main}
+
+\end{document}
